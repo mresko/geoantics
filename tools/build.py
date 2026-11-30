@@ -339,6 +339,15 @@ def make_fog(g,own,GW,GH,D,rng,keys):
     for k in keys: hidden[k['cell']]=0
     return hidden
 
+_rank_cache={}
+def key_rank(g,GW,GH,cell):
+    """How many blocks of the cell's colour come before it in eating order (nearest the bottom centre first)."""
+    ck=(id(g),cell)
+    if ck not in _rank_cache:
+        N=len(g); k=lambda i:((2*(i%GW)+1-GW)**2+(2*GH-2*(i//GW)-1)**2)*N+i; kc=k(cell)
+        _rank_cache[ck]=sum(1 for i,v in enumerate(g) if v==g[cell] and k(i)<kc)
+    return _rank_cache[ck]
+
 def layout(g,GW,GH,D,rng):
     seq=gen_trays(g,GW,GH,D,rng); n=len(seq)
     keys=[];locks={};ties={}
@@ -347,22 +356,24 @@ def layout(g,GW,GH,D,rng):
         idxs=list(range(6,n)); rng.shuffle(idxs); picked=[]
         for p in idxs:
             if len(picked)>=D['locks']: break
-            if all(abs(p-q)>=LOCK_GAP for q in picked): picked.append(p)
+            # Siim's rule: a key is never on the padlocked colony's own colour, so there must be another colour to put it on
+            if all(abs(p-q)>=LOCK_GAP for q in picked) and any(seq[q]['c']!=seq[p]['c'] for q in range(max(0,p-8),p-1)): picked.append(p)
         for li,p in enumerate(sorted(picked)):
             mode=D.get('key_mode','random')
             if mode=='random':
                 src=rng.randint(max(0,p-8),p-2)
+                if seq[src]['c']==seq[p]['c']: src=rng.choice([q for q in range(max(0,p-8),p-1) if seq[q]['c']!=seq[p]['c']])
                 cells=[x for x in seq[src]['cells'] if g[x]!=0] or seq[src]['cells']
                 kc=rng.choice(cells)
             else:
                 # 'rare': key in the chunk of the rarest colour within key_back colonies before the padlock;
                 # 'far': random chunk as usual. Both put the key on the chunk's last-eaten cell, the one
                 # farthest along its colour's eating order, so the colony that gets it must be timed.
-                win=range(max(0,p-D.get('key_back',8)),p-1)
+                win=[q for q in range(max(0,p-D.get('key_back',8)),p-1) if seq[q]['c']!=seq[p]['c']]
                 if mode=='rare':
                     total=lambda c:g.count(c) if c!=0 else 10**9
                     src=min(win,key=lambda q:(total(seq[q]['c']),-q))
-                else: src=rng.choice(list(win))
+                else: src=rng.choice(win)
                 cells=[x for x in seq[src]['cells'] if g[x]!=0] or seq[src]['cells']
                 kc=cells[-1]
             keys.append({'cell':kc,'lock':li}); locks[p]=li
@@ -395,6 +406,14 @@ def layout(g,GW,GH,D,rng):
         okk=all(rmin<=abs(rowof[a]-rowof[b])<=rmax and abs(colof[a]-colof[b])==1 for a in ties for b in ties if a<b and ties[a]==ties[b])
         # padlock rules as seen on screen: not in the rows visible at the start, never two in a row
         # in one column, and the two colonies under a padlock are not tied
+        # Siim's rule (v0.7, after Iceland): every key must be reachable in the worst case. Colonies of the key's
+        # colour that are not buried under the padlock must hold enough ants to eat every block of that colour
+        # that comes before the key in eating order, and the key itself.
+        for p in locks:
+            kcell=[k['cell'] for k in keys if k['lock']==locks[p]][0]; kc=g[kcell]
+            ahead=key_rank(g,GW,GH,kcell)
+            cap=sum(t[1] for ci,c in enumerate(cols) for r2,t in enumerate(c) if t[0]==kc and t[2]<0 and not (ci==colof[p] and r2>rowof[p]))
+            if cap<ahead+1: okk=False
         for p in locks:
             col=cols[colof[p]]; r=rowof[p]
             if r<LOCK_MIN_ROW: okk=False

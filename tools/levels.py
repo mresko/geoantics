@@ -43,6 +43,30 @@ def asia(x):
     if 22<lat<47 and 40<x['lon']<110 and x['a']>0.55: return 6
     if lat<12: return 1 if x['a']<0.6 else 2
     return mix(x,-0.1)
+# South America (v0.7)
+def colombia(x):
+    if x['lat']<3.5 and x['lon']>-74.5 and x['e']<600: return 1 if x['a']<0.8 else 2   # Amazon
+    if x['lon']>-72 and x['e']<400: return 1 if x['a']<0.25 else 2                      # Llanos grassland
+    return mix(x,0.1)
+def peru(x):
+    if x['lon']>-76.5 and x['e']<700: return 1 if x['a']<0.85 else 2                    # Amazon
+    return mix(x,0.05)
+def brazil(x):
+    lat,lon=x['lat'],x['lon']
+    if lat>-10 and lon<-46: return 1 if x['a']<0.75 else 2                              # Amazon
+    if -16<lat<-3 and lon>-45: return 1 if x['a']<0.15 else 2                           # Caatinga scrub
+    if lon>-44 and lat<-12: return 1 if x['a']<0.5 else 2                               # Atlantic forest belt
+    return 1 if x['a']<0.3 else 2                                                       # Cerrado
+def argentina(x):
+    lat=x['lat']
+    if lat>-30: return 1 if x['a']<0.5 else 2                                           # Chaco
+    if lat<-40: return 1 if x['a']<0.1 else 2                                           # Patagonian steppe
+    return 1 if x['a']<0.12 else 2                                                      # Pampas
+def south_america(x):
+    lat,lon=x['lat'],x['lon']
+    if lat>-15 and lon>-72 and x['e']<600: return 1 if x['a']<0.75 else 2
+    if lat<-38: return 1 if x['a']<0.1 else 2
+    return mix(x,0.0)
 
 LEVELS=[
  dict(name='Estonia',a3='EST',kind='country',target=1300,terrain=dict(fn=forest(0.5),des=False,mtn_m=9999),
@@ -85,7 +109,24 @@ LEVELS=[
  dict(name='Asia',kind='boss',continents=['Asia'],extra=['RUS'],bbox=(26,-11,150,77.5),exclude=['IDN','TLS','PHL','MYS','BRN','PNG'],target=3200,
       terrain=dict(fn=asia,river_rank=2,mtn_m=1700,urban=False),cities=20,
       fact='Asia is the largest continent, with about 30% of the world\u2019s land and around 60% of its people.',
-      intro='Final boss! The biggest continent of all.'),
+      intro='Boss level! The biggest continent of all.'),
+ dict(name='Colombia',a3='COL',kind='country',target=2500,terrain=dict(fn=colombia,mtn_m=1800,river_rank=7),cities=8,
+      fact='Colombia is the only country in South America with coastlines on both the Pacific and the Caribbean.',
+      intro='A new continent. Two coasts and three mountain ranges.'),
+ dict(name='Peru',a3='PER',kind='country',target=2600,terrain=dict(fn=peru,mtn_m=1800,river_rank=7),cities=7,
+      fact='Lake Titicaca, on the border with Bolivia, is one of the highest navigable lakes in the world, at about 3,800 m.',
+      intro='Desert by the sea, high ground in the middle, forest in the east.'),
+ dict(name='Brazil',a3='BRA',kind='country',target=2700,terrain=dict(fn=brazil,mtn_m=1200,river_rank=6),cities=10,  # river_rank 6: the 10m data has every Amazon tributary
+     
+      fact='Brazil holds about 60% of the Amazon rainforest and borders every South American country except Chile and Ecuador.',
+      intro='So much forest. Plan where the forest colonies go.'),
+ dict(name='Argentina',a3='ARG',kind='country',target=2500,terrain=dict(fn=argentina,mtn_m=1800,river_rank=7),cities=8,
+      fact='Aconcagua, in Argentina, is the highest mountain outside Asia, at about 6,960 m.',
+      intro='Long and narrow. Some keys are far away.'),
+ dict(name='South America',kind='boss',continents=['South America'],bbox=(-82,-56,-34,13),exclude=[],target=3200,
+      terrain=dict(fn=south_america,river_rank=3,mtn_m=1800,urban=False),cities=20,
+      fact='The Andes are the longest continental mountain range in the world, about 7,000 km.',
+      intro='Final boss! The whole of South America.'),
 ]
 for i,L in enumerate(LEVELS): L['seed']=101+i*17
 
@@ -99,14 +140,22 @@ def difficulty(n,boss):
       cmin=10+2*tier, cmax=32+4*tier, spawn=0.045,
       fog=['band','blob','region'])
     if boss:
-        D.update(w=5.5+1.5*tier,locks=2+tier,ties=1+tier,cmin=14+2*tier,cmax=40+2*tier,spawn=0.03,hidden=0.18+0.03*tier)
+        D.update(w=5.5+1.5*tier,locks=2+tier,ties=1+tier,cmin=14+2*tier,cmax=min(44,40+2*tier),spawn=0.03,hidden=0.18+0.03*tier)
     return D
 
-TARGET=[0.75,0.5,0.4,0.32,0.25,0.3,0.25,0.2,0.17,0.12,0.15,0.12,0.1,0.08,0.06]
+TARGET=[0.75,0.5,0.4,0.32,0.25,0.3,0.25,0.2,0.17,0.12,0.15,0.25,0.1,0.08,0.06, 0.15,0.12,0.1,0.08,0.06]  # Sri Lanka raised from 0.12 (v0.7, too hard)
 
 # levels that missed their target bot rate with the plain search (see CLAUDE.md, "What drives difficulty")
 TUNE={n:dict(rounds=12,cands=40,rare_keys=True) for n in ('Iceland','Europe','Egypt','Kenya','Sri Lanka')}
 for n in ('Iceland','Kenya'): TUNE[n].update(bot_games=150,tol=0.05)  # 60 games picked lucky layouts here (600-game check: 43%, 38%)
+for n in ('Colombia','Peru','Brazil','Argentina','South America'): TUNE[n]=dict(rounds=12,cands=40,rare_keys=True,bot_games=150,tol=0.05)
+TUNE['Argentina'].update(rounds=24,cands=60)  # narrow map, came out at 30% with the normal tuned search
+# v0.7: rebuilt after the key-colour rule (keys never on the padlocked colony's colour)
+for n in ('Italy','Egypt','Madagascar','Africa','Japan','Sri Lanka','Asia'): TUNE[n]=dict(rounds=12,cands=40,rare_keys=True,bot_games=150,tol=0.05)
+# v0.7: rebuilt after the reachable-key rule (every key reachable in the worst case)
+for n in ('Italy','Europe','Egypt','Kenya','Madagascar','Africa','Sri Lanka','Mongolia','Asia','Colombia','Argentina','South America'):
+    TUNE[n]=dict(TUNE.get(n,{}),rounds=max(12,TUNE.get(n,{}).get('rounds',0)),cands=max(40,TUNE.get(n,{}).get('cands',0)),rare_keys=True,bot_games=150,tol=0.05)
+TUNE['Africa'].update(rounds=24,cands=60); TUNE['Argentina'].update(rounds=30,cands=80)  # still too easy after the reachable-key rebuild
 for L in LEVELS:
     if L['name'] in TUNE: L['tune']=TUNE[L['name']]
 
@@ -130,6 +179,7 @@ if __name__=='__main__':
         idx=[n for n,L in enumerate(LEVELS,1) if L['name'] in names]
         assert len(idx)==len(names),'unknown level name'
         out=json.load(open('levels.json')); sols=json.load(open('solutions.json'))
+        while len(out)<len(LEVELS): out.append(None); sols.append(None)  # new levels appended at the end
         with mp.get_context('fork').Pool(len(idx)) as pool:
             for n,lv in zip(idx,pool.map(build_one,idx)):
                 sols[n-1],out[n-1]=finish(lv)

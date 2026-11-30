@@ -30,6 +30,9 @@ Concise, direct prose. No em dashes, few colons, no marketing language. Bold onl
 - **Landscape layout must never be easier than portrait**: both show exactly **3 rows** of trays.
 - **The naive bot must win sometimes** (at least 3 of 60 games). A level that only the strong solver can win is not acceptable.
 - **Padlock fairness** (v0.6): no padlock in the 3 rows visible at the start, padlocks at least 4 colonies apart (solution order and within a column), no tied colonies in the two places under a padlock, and the balancer never adds padlocks beyond the level's base number. Constants `LOCK_GAP`, `LOCK_MIN_ROW`, `BOT_MIN` in `tools/build.py`.
+- **Every key is reachable in the worst case** (v0.7, after Iceland): colonies of the key's colour that are not buried under the padlock must hold at least as many ants as there are blocks of that colour before the key in eating order, plus one. Enforced in `layout()` (`key_rank`) and in the daily builder. All 20 levels follow it (Iceland rebuilt 2026-11-28, the other 12 that broke it on 2026-11-29). With this rule hard layouts are rarer, so Africa and Argentina needed longer searches (`TUNE` in levels.py).
+- **A key is never on its padlocked colony's own colour** (v0.7, after Sri Lanka's farmland key locked behind farmland felt unfair). Enforced in `layout()` in `build.py`.
+- **Pace** (v0.7): ants run at `PACE=0.6` of the old speed (walk, spawn, chew). A padlock opens on screen only when its key visibly flies from the map to the colony (`shownOpen`, `keyFly`, `KEYFLY`), with a gold banner naming the colony and column. Taps use `shownOpen`; the logic still uses `openLocks`, so outcomes are unchanged. Scripts that play the game must wait for `canTake` before tapping.
 - Colony size cap: 32 on early countries, rising slowly to 44 on the Asia boss. No huge trays (82 was rejected).
 - **No roads. No administrative borders inside countries.** Countries are divided by natural features (rivers, mountains). Continent bosses keep country borders as brown lines, which he liked.
 - **Terrain is driven by real elevation.** Lowlands are farmland, hills are forest, grey mountains appear only above a per-country height, and **white means glaciers or anything at or above 2500 m**. Do not overemphasise mountain ranges.
@@ -37,6 +40,19 @@ Concise, direct prose. No em dashes, few colons, no marketing language. Bold onl
 - **Fonts**: IM Fell English SC for titles and map names, Alegreya Sans for everything else (both from Google Fonts).
 - **Sea**: medieval chart parchment with rhumb lines, a compass rose, and a "here be dragons" sea serpent. The dragon must stay **subtle**: faint hollow sepia outlines almost the same colour as the parchment. Both are placed automatically in the emptiest stretch of sea.
 - Layout is responsive: portrait (400x800 logical) on phones, landscape (1280x760, map left, colonies right) when the window is wider than 1.15:1.
+
+## Player aids and modes (v0.7)
+
+- **Undo**: up to 3 per attempt (HUD button, and on the "Out of moves" card). Snapshots the whole play state with `structuredClone` before each tap (`hist`, `snapshot()`, `undo()`).
+- **Hint**: `solveFrom()` runs randomised greedy playouts from the current logic state (same rules as `playout()` in build.py) and highlights the first tap of a winning line. Costs +15 s. Following hints wins levels end to end.
+- **Stars**: 1 for clearing, +1 with no hint and no undo, +1 under par (`PAR_PER_COLONY=1.6` s per colony at 1x; perfect instant play is 0.7 to 0.9 s). Saved in `prog.stars`.
+- **Loss explanation**: `explainLoss()` names the blocker (padlock and its key's colour, buried tie partner, full slots) and rings the key on the map.
+- **Preview**: hover a colony (mouse) or press and hold it (touch, 380 ms) to see dashed outlines of the blocks it would eat; taps now fire on release. After a tap, its blocks are outlined for 1.6 s.
+- **Speed**: 1x/2x on the menu (`prog.speed`), multiplies `BASE_PACE`.
+- **Key link**: a padlocked colony shows a dot in its key's block colour; with several keys, key and padlock share a number.
+- **Daily puzzle**: map chosen by date hash, fresh colonies built in the browser by a JS port of `gen_trays`/`layout`/`playout` (`makeDaily`), aiming at a 30% bot rate, verified winnable, falls back to the level's own layout. Fog days (Sundays, Wednesdays) hide about 45% of the map. Results in `prog.daily[date]`. **Keep the JS port in step with build.py when rules change.**
+- **Worlds**: 4 (Europe, Africa, Asia, South America), 20 levels. Menu scrolls in portrait; landscape shows 3 worlds per row. New levels are appended at the end so saved progress stays valid; `prog.unlocked` is raised to the highest cleared level + 1 on load.
+- South America uses `river_rank` 6 to 7: the 10m river data there is so dense that rivers otherwise cover a third of Brazil.
 
 ## The deterministic eating model (most important technical point)
 
@@ -58,7 +74,7 @@ The game resolves the logic **instantly on tap**. Ants only animate the result (
 
 - `fetch_data.sh` downloads Natural Earth GeoJSON (10m and 50m: countries, admin-1, rivers, lakes, urban areas, glaciers, geography regions, populated places) from github.com/nvkelso/natural-earth-vector, plus a 10 arc-minute global elevation grid from github.com/fatiando-data/earth-topography-10arcmin, which it converts to `topo.npz`. Needs `shapely numpy netCDF4`.
 - `build.py` rasterises a country or continent to a grid, assigns terrain, generates trays, and verifies solvability. `levels.py` defines the 15 levels (terrain function, elevation thresholds `mtn_m`, facts, intro texts), the difficulty curve and the balancing targets. Run from inside `tools/`: `python3 levels.py`. It writes `levels.json` and `solutions.json` and takes several minutes.
-- Keep the downloaded data and a Python venv outside Google Drive (Drive would sync about 150 MB). Run the builder with the data folder as the working directory, e.g. `cd <data dir> && <venv>/bin/python3 <repo>/tools/levels.py`. It writes `levels.json` and `solutions.json` into that folder; copy them to `tools/`.
+- Keep the downloaded data and a Python venv outside Google Drive (Drive would sync about 150 MB). On Siim's Mac they live in `~/.cache/geoantics/` (`venv/`, `data/`); the session scratchpad gets cleared. Run the builder with the data folder as the working directory, e.g. `cd <data dir> && <venv>/bin/python3 <repo>/tools/levels.py`. It writes `levels.json` and `solutions.json` into that folder; copy them to `tools/`.
 - Any script that plays the game (replay test, bots) must set `AUTOPLAY=true` first. Otherwise its wins are saved as the player's cleared levels and best times.
 - The replay test needs Playwright. Without it, the same JS can be run in the Claude browser pane against `index.html`.
 - Then splice into the game with `python3 tools/splice_levels.py index.html tools/levels.json` and verify with `python3 tools/replay_test.py index.html tools/solutions.json`. Every level must end in `win`.

@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.goto(html); pg.wait_for_timeout(300)
     res = pg.evaluate("""(sols)=>{AUTOPLAY=true;const before=JSON.stringify(prog);const out=[];for(let n=0;n<LEVELS.length;n++){startLevel(n);state='play';let bad=0;
       for(const k of sols[n]){let g=0;const t=columns[k][0];const need=t&&t.tie>=0?2:1;
-        while(slots.filter(s=>!s).length<need&&g<20000){update(0.03);g++;}
+        while((slots.filter(s=>!s).length<need||!canTake(k))&&g<20000){update(0.03);g++;}  // also waits for a key to reach its colony on screen
         if(!canTake(k)){bad++;break;} pickColumn(k);}
       let g=0;while(state==='play'&&g<40000){update(0.03);g++;}
       out.push([LEVELS[n].name,state,eatenCount+'/'+total]);}
