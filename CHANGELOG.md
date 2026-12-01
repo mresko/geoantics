@@ -3,6 +3,9 @@
 All notable changes to GeoAntics. Versions follow `MAJOR.MINOR.PATCH`
 (see [CLAUDE.md](CLAUDE.md) for the rules). Each released version has a git tag `vX.Y[.Z]`.
 
+## [0.7.2] - 2026-12-01
+- Holiday cheer: from 1 December to 6 January, strings of twinkling Christmas lights run around the edges of the screen and light snow falls behind the game. Switch them off with the bulb button on the menu or the L key. With "reduce motion" on, the lights shine steadily and there is no snow.
+
 ## [0.7.1] - 2026-12-01
 - Stamp book: every cleared map adds a postage stamp with a landmark drawing (Tallinn's towers, Pisa, Giza, the Taj Mahal, Machu Picchu and more) and a postmark with the date you cleared it. Tap a stamp to open its page with the map, the fact, your stars and best time, and flip through your stamps. Open it from the "Stamps" button on the menu or the B key. The win card shows the new stamp the first time you clear a map.
 - Daily streak: the daily puzzle row on the menu shows your streak and nudges you to keep it. The stamp book has a calendar of solved daily puzzles (browse past months), with current streak, best streak and total solved.
